@@ -8,7 +8,7 @@ Dashboard interativo e pipeline completo de análise de dados para a **LH Nautic
 
 ## 🚀 Demo
 
-Abra o arquivo [`lh_nautical_dashboard.html`](lh_nautical_dashboard.html) diretamente no navegador — sem dependências, sem instalação.
+Abra o arquivo https://richdeport.github.io/lh-nautical-analytics/lh_nautical_dashboard.html
 
 ---
 
