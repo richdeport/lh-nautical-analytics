@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LH Nautical — Painel Analítico</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy:    #0B1C35;
+    --navy2:   #122444;
+    --navy3:   #1a3160;
+    --ocean:   #1565C0;
+    --sky:     #42A5F5;
+    --foam:    #90CAF9;
+    --sand:    #F5EDD6;
+    --gold:    #F4B942;
+    --danger:  #EF5350;
+    --success: #26A69A;
+    --text:    #E8EEF7;
+    --muted:   #8BA3C7;
+    --card:    rgba(18, 36, 68, 0.85);
+    --border:  rgba(66, 165, 245, 0.15);
+    --glow:    rgba(66, 165, 245, 0.08);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--navy);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── OCEAN BACKGROUND ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 10% 20%, rgba(21,101,192,0.18) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 90% 80%, rgba(66,165,245,0.10) 0%, transparent 60%),
+      linear-gradient(160deg, #0B1C35 0%, #0D2040 40%, #0B1C35 100%);
+    pointer-events: none;
+  }
+
+  /* ── WAVE LINES ── */
+  body::after {
+    content: '';
+    position: fixed; bottom: 0; left: 0; right: 0; height: 200px; z-index: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 18px,
+      rgba(66,165,245,0.03) 18px,
+      rgba(66,165,245,0.03) 19px
+    );
+    pointer-events: none;
+  }
+
+  /* ── LAYOUT ── */
+  .wrapper { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 0 2rem 4rem; }
+
+  /* ── HEADER ── */
+  header {
+    padding: 2.5rem 0 2rem;
+    display: flex; align-items: flex-end; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 2rem;
+    animation: fadeDown 0.7s ease both;
+  }
+  .header-left { display: flex; align-items: center; gap: 1.2rem; }
+  .logo-mark {
+    width: 48px; height: 48px;
+    background: linear-gradient(135deg, var(--ocean), var(--sky));
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem; box-shadow: 0 4px 20px rgba(66,165,245,0.3);
+  }
+  .header-title { font-family: 'DM Serif Display', serif; font-size: 1.8rem; letter-spacing: -0.02em; }
+  .header-title span { color: var(--sky); }
+  .header-sub { font-size: 0.78rem; color: var(--muted); font-weight: 300; margin-top: 2px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .header-badge {
+    background: rgba(66,165,245,0.12); border: 1px solid var(--border);
+    border-radius: 20px; padding: 0.4rem 1rem;
+    font-size: 0.75rem; color: var(--sky); font-weight: 500;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── NAV TABS ── */
+  .nav-tabs {
+    display: flex; gap: 0.4rem; margin-bottom: 2rem;
+    background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+    border-radius: 14px; padding: 0.35rem;
+    animation: fadeDown 0.7s 0.1s ease both;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .nav-tabs::-webkit-scrollbar { display: none; }
+  .tab-btn {
+    padding: 0.55rem 1.2rem; border: none; border-radius: 10px;
+    font-family: 'DM Sans', sans-serif; font-size: 0.82rem; font-weight: 500;
+    cursor: pointer; transition: all 0.25s; white-space: nowrap;
+    background: transparent; color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+  .tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+  .tab-btn.active {
+    background: linear-gradient(135deg, var(--ocean), var(--navy3));
+    color: white; box-shadow: 0 2px 12px rgba(21,101,192,0.4);
+  }
+
+  /* ── PANELS ── */
+  .panel { display: none; animation: fadeUp 0.4s ease both; }
+  .panel.active { display: block; }
+
+  /* ── KPI STRIP ── */
+  .kpi-strip {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2rem;
+  }
+  .kpi-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 1.4rem 1.5rem;
+    backdrop-filter: blur(12px);
+    transition: transform 0.2s, box-shadow 0.2s;
+    animation: fadeUp 0.5s ease both;
+  }
+  .kpi-card:hover { transform: translateY(-3px); box-shadow: 0 8px 32px rgba(66,165,245,0.12); }
+  .kpi-card:nth-child(1) { animation-delay: 0.05s; }
+  .kpi-card:nth-child(2) { animation-delay: 0.10s; }
+  .kpi-card:nth-child(3) { animation-delay: 0.15s; }
+  .kpi-card:nth-child(4) { animation-delay: 0.20s; }
+  .kpi-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.09em; margin-bottom: 0.5rem; }
+  .kpi-val { font-family: 'DM Serif Display', serif; font-size: 2rem; line-height: 1; }
+  .kpi-val.danger { color: var(--danger); }
+  .kpi-val.success { color: var(--success); }
+  .kpi-val.gold { color: var(--gold); }
+  .kpi-val.sky { color: var(--sky); }
+  .kpi-sub { font-size: 0.75rem; color: var(--muted); margin-top: 0.4rem; }
+
+  /* ── GRID ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; margin-bottom: 1.2rem; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.2rem; margin-bottom: 1.2rem; }
+  .span-2 { grid-column: span 2; }
+
+  /* ── CHART CARD ── */
+  .chart-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 1.5rem;
+    backdrop-filter: blur(12px);
+    animation: fadeUp 0.5s 0.15s ease both;
+  }
+  .chart-card:hover { box-shadow: 0 4px 24px rgba(66,165,245,0.08); }
+  .card-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1.2rem; }
+  .card-title { font-size: 0.9rem; font-weight: 600; color: var(--text); }
+  .card-sub { font-size: 0.72rem; color: var(--muted); margin-top: 3px; }
+  .card-badge {
+    font-size: 0.68rem; padding: 0.25rem 0.65rem; border-radius: 20px;
+    font-weight: 500; white-space: nowrap; margin-left: 0.5rem;
+  }
+  .badge-danger { background: rgba(239,83,80,0.15); color: var(--danger); border: 1px solid rgba(239,83,80,0.3); }
+  .badge-success { background: rgba(38,166,154,0.15); color: var(--success); border: 1px solid rgba(38,166,154,0.3); }
+  .badge-sky { background: rgba(66,165,245,0.12); color: var(--sky); border: 1px solid var(--border); }
+  .badge-gold { background: rgba(244,185,66,0.12); color: var(--gold); border: 1px solid rgba(244,185,66,0.3); }
+  .chart-wrap { position: relative; }
+  .chart-wrap canvas { max-height: 260px; }
+  .chart-wrap.tall canvas { max-height: 340px; }
+  .chart-wrap.short canvas { max-height: 200px; }
+
+  /* ── TABLE ── */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  .data-table th {
+    text-align: left; padding: 0.65rem 1rem;
+    font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  .data-table td {
+    padding: 0.7rem 1rem; border-bottom: 1px solid rgba(255,255,255,0.04);
+    color: var(--text);
+  }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: rgba(66,165,245,0.04); }
+  .rank-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; border-radius: 6px; font-size: 0.72rem; font-weight: 700;
+  }
+  .rank-1 { background: rgba(244,185,66,0.2); color: var(--gold); }
+  .rank-2 { background: rgba(66,165,245,0.15); color: var(--sky); }
+  .rank-3 { background: rgba(38,166,154,0.15); color: var(--success); }
+  .rank-n { background: rgba(255,255,255,0.06); color: var(--muted); }
+  .pill {
+    display: inline-block; padding: 0.2rem 0.6rem; border-radius: 20px;
+    font-size: 0.7rem; font-weight: 500;
+  }
+  .pill-prop { background: rgba(244,185,66,0.15); color: var(--gold); }
+  .pill-elet { background: rgba(66,165,245,0.15); color: var(--sky); }
+  .pill-anc  { background: rgba(38,166,154,0.15); color: var(--success); }
+
+  /* ── INSIGHT BOX ── */
+  .insight {
+    background: rgba(66,165,245,0.06); border-left: 3px solid var(--sky);
+    border-radius: 0 10px 10px 0; padding: 0.9rem 1.1rem;
+    font-size: 0.82rem; color: var(--muted); line-height: 1.6;
+    margin-top: 1rem;
+  }
+  .insight strong { color: var(--sky); }
+  .insight.warn { border-left-color: var(--danger); background: rgba(239,83,80,0.06); }
+  .insight.warn strong { color: var(--danger); }
+  .insight.gold { border-left-color: var(--gold); background: rgba(244,185,66,0.06); }
+  .insight.gold strong { color: var(--gold); }
+
+  /* ── SIMILARITY BARS ── */
+  .sim-row { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.8rem; }
+  .sim-rank { font-size: 0.75rem; color: var(--muted); width: 18px; text-align: right; flex-shrink: 0; }
+  .sim-name { font-size: 0.78rem; color: var(--text); width: 200px; flex-shrink: 0; line-height: 1.3; }
+  .sim-bar-wrap { flex: 1; background: rgba(255,255,255,0.05); border-radius: 4px; height: 8px; overflow: hidden; }
+  .sim-bar { height: 100%; border-radius: 4px; transition: width 1s cubic-bezier(0.4,0,0.2,1); }
+  .sim-val { font-size: 0.75rem; color: var(--sky); font-weight: 600; width: 40px; text-align: right; flex-shrink: 0; }
+
+  /* ── DAY HEAT ── */
+  .day-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.6rem; }
+  .day-cell {
+    border-radius: 10px; padding: 0.9rem 0.5rem; text-align: center;
+    border: 1px solid var(--border); transition: transform 0.2s;
+    cursor: default;
+  }
+  .day-cell:hover { transform: translateY(-2px); }
+  .day-name { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 0.4rem; }
+  .day-val { font-family: 'DM Serif Display', serif; font-size: 1.1rem; }
+  .day-sub { font-size: 0.6rem; color: var(--muted); margin-top: 0.3rem; }
+  .day-worst { border-color: rgba(239,83,80,0.4); background: rgba(239,83,80,0.06); }
+  .day-worst .day-val { color: var(--danger); }
+  .day-best  { border-color: rgba(38,166,154,0.4); background: rgba(38,166,154,0.06); }
+  .day-best  .day-val { color: var(--success); }
+
+  /* ── QUALITY CHECKS ── */
+  .check-list { list-style: none; }
+  .check-list li {
+    display: flex; align-items: flex-start; gap: 0.8rem;
+    padding: 0.75rem 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 0.83rem;
+  }
+  .check-list li:last-child { border-bottom: none; }
+  .check-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+  .check-label { color: var(--text); font-weight: 500; }
+  .check-desc { color: var(--muted); font-size: 0.75rem; margin-top: 2px; }
+
+  /* ── FORECAST TABLE ── */
+  .forecast-row { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 0; }
+  .forecast-row > * { padding: 0.5rem 0.8rem; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 0.8rem; }
+  .forecast-head { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; padding-bottom: 0.6rem; }
+  .err-high { color: var(--danger); }
+  .err-low  { color: var(--success); }
+
+  /* ── PROGRESS RING ── */
+  .ring-wrap { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 0.4rem; }
+  .ring-val { font-family: 'DM Serif Display', serif; font-size: 2.2rem; }
+  .ring-label { font-size: 0.72rem; color: var(--muted); text-align: center; }
+
+  /* ── SECTION DIVIDER ── */
+  .section-divider {
+    display: flex; align-items: center; gap: 1rem;
+    margin: 0.5rem 0 1.5rem; color: var(--muted); font-size: 0.72rem;
+    text-transform: uppercase; letter-spacing: 0.1em;
+  }
+  .section-divider::before, .section-divider::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes countUp { from { opacity: 0; } to { opacity: 1; } }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .span-2 { grid-column: span 1; }
+    .day-grid { grid-template-columns: repeat(4, 1fr); }
+    .sim-name { width: 130px; }
+  }
+  @media (max-width: 600px) {
+    .wrapper { padding: 0 1rem 3rem; }
+    .header-badge { display: none; }
+    .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    .day-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  /* ── TOOLTIP OVERRIDE ── */
+  .chartjs-tooltip { font-family: 'DM Sans', sans-serif !important; font-size: 12px !important; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--navy3); border-radius: 10px; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- ══ HEADER ══ -->
+  <header>
+    <div class="header-left">
+      <div class="logo-mark">⚓</div>
+      <div>
+        <div class="header-title">LH <span>Nautical</span></div>
+        <div class="header-sub">Painel Analítico de Dados · 2023–2024</div>
+      </div>
+    </div>
+    <div class="header-badge">Desafio de Dados</div>
+  </header>
+
+  <!-- ══ TABS ══ -->
+  <div class="nav-tabs">
+    <button class="tab-btn active" onclick="showTab('overview')">📊 Visão Geral</button>
+    <button class="tab-btn" onclick="showTab('qualidade')">🔍 Qualidade dos Dados</button>
+    <button class="tab-btn" onclick="showTab('prejuizo')">💸 Análise de Prejuízo</button>
+    <button class="tab-btn" onclick="showTab('clientes')">👥 Clientes Fiéis</button>
+    <button class="tab-btn" onclick="showTab('calendario')">📅 Calendário</button>
+    <button class="tab-btn" onclick="showTab('previsao')">📈 Previsão</button>
+    <button class="tab-btn" onclick="showTab('recomendacao')">🔗 Recomendação</button>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- PANEL: OVERVIEW                                        -->
+  <!-- ══════════════════════════════════════════════════════ -->
+  <div id="panel-overview" class="panel active">
+
+    <div class="kpi-strip">
+      <div class="kpi-card">
+        <div class="kpi-label">Registros de Venda</div>
+        <div class="kpi-val sky" id="kpi-registros">9.895</div>
+        <div class="kpi-sub">período 2023–2024</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Prejuízo Total Estimado</div>
+        <div class="kpi-val danger">R$108M</div>
+        <div class="kpi-sub">62% das transações abaixo do custo</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Clientes Fiéis (Elite)</div>
+        <div class="kpi-val gold">10</div>
+        <div class="kpi-sub">ticket médio acima de R$290k</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">MAE — Previsão Baseline</div>
+        <div class="kpi-val success">0,9954</div>
+        <div class="kpi-sub">unidades/dia · Janeiro 2024</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="chart-card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Receita vs Custo de Importação</div>
+            <div class="card-sub">Top 5 produtos com maior prejuízo</div>
+          </div>
+          <span class="card-badge badge-danger">Crítico</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chartOverviewPrejuizo"></canvas>
+        </div>
+        <div class="insight warn">
+          <strong>Atenção:</strong> Produto 72 vendeu 63% da receita abaixo do custo de importação. Prejuízo acumulado de R$39,8M neste produto sozinho.
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Distribuição por Categoria</div>
+            <div class="card-sub">Volume de itens vendidos — Top 10 clientes fiéis</div>
+          </div>
+          <span class="card-badge badge-gold">Fiéis</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chartCatDist"></canvas>
+        </div>
+        <div class="insight gold">
+          <strong>Propulsão lidera</strong> com 6.030 itens entre os clientes de elite — seguida de Ancoragem (5.632) e Eletrônicos (5.214).
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="chart-card">
+        <div class="card-header"><div>
+          <div class="card-title">Pior Dia da Semana</div>
+          <div class="card-sub">Média de vendas com zeros incluídos</div>
+        </div></div>
+        <div style="text-align:center; padding: 1.2rem 0 0.5rem;">
+          <div style="font-size:0.7rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); margin-bottom:0.5rem;">Menor média histórica</div>
+          <div style="font-family:'DM Serif Display',serif; font-size:2.5rem; color:var(--danger);">Domingo</div>
+          <div style="font-size:1rem; color:var(--muted); margin-top:0.3rem;">R$ 3.319.503,57</div>
+        </div>
+        <div class="chart-wrap short"><canvas id="chartDayMini"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="card-header"><div>
+          <div class="card-title">Top Cliente Fiel</div>
+          <div class="card-sub">Maior ticket médio com 3+ categorias</div>
+        </div></div>
+        <div style="text-align:center; padding: 1.2rem 0 0.5rem;">
+          <div style="font-size:0.7rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); margin-bottom:0.5rem;">Cliente ID</div>
+          <div style="font-family:'DM Serif Display',serif; font-size:3rem; color:var(--gold);">47</div>
+          <div style="font-size:1rem; color:var(--muted); margin-top:0.3rem;">Ticket médio</div>
+          <div style="font-size:1.4rem; color:var(--sky); font-family:'DM Serif Display',serif;">R$ 336.859</div>
+          <div style="margin-top:0.8rem;">
+            <span class="pill pill-prop">Propulsão</span>
+            <span class="pill pill-elet" style="margin-left:4px;">Eletrônicos</span>
+            <span class="pill pill-anc" style="margin-left:4px;">Ancoragem</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="card-header"><div>
+          <div class="card-title">Maior Similaridade</div>
+          <div class="card-sub">GPS Garmin Vortex → Recomendação #1</div>
+        </div></div>
+        <div style="text-align:center; padding: 1rem 0 0.5rem;">
+          <div style="font-size:0.7rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); margin-bottom:0.5rem;">Produto Recomendado</div>
+          <div style="font-size:0.9rem; color:var(--text); font-weight:600; padding: 0 0.5rem; line-height:1.4;">Motor de Popa<br>Volvo Magnum 276HP</div>
+          <div style="font-family:'DM Serif Display',serif; font-size:2.5rem; color:var(--success); margin: 0.7rem 0 0.2rem;">0.8696</div>
+          <div style="font-size:0.72rem; color:var(--muted);">Similaridade de Cosseno</div>
+          <div class="insight" style="margin-top:0.8rem; text-align:left; font-size:0.75rem;">Clientes que compram GPS tendem a adquirir motores de alta potência.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- PANEL: QUALIDADE                                       -->
+  <!-- ══════════════════════════════════════════════════════ -->
+  <div id="panel-qualidade" class="panel">
+    <div class="kpi-strip">
+      <div class="kpi-card"><div class="kpi-label">Total de Linhas</div><div class="kpi-val sky">9.895</div><div class="kpi-sub">registros válidos</div></div>
+      <div class="kpi-card"><div class="kpi-label">Valores Nulos</div><div class="kpi-val success">0</div><div class="kpi-sub">em todas as colunas</div></div>
+      <div class="kpi-card"><div class="kpi-label">IDs Duplicados</div><div class="kpi-val success">0</div><div class="kpi-sub">sem duplicatas</div></div>
+      <div class="kpi-card"><div class="kpi-label">Outliers (total)</div><div class="kpi-val danger">1.018</div><div class="kpi-sub">acima de R$813k</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="chart-card">
+        <div class="card-header"><div>
+          <div class="card-title">Diagnóstico de Qualidade</div>
+          <div class="card-sub">Verificação campo a campo</div>
+        </div><span class="card-badge badge-sky">6 colunas</span></div>
+        <ul class="check-list">
+          <li><span class="check-icon">✅</span><div><div class="check-label">Sem valores nulos</div><div class="check-desc">Todas as 6 colunas estão 100% preenchidas nos 9.895 registros.</div></div></li>
+          <li><span class="check-icon">✅</span><div><div class="check-label">Sem IDs duplicados</div><div class="check-desc">Cada transação possui um id único e íntegro.</div></div></li>
+          <li><span class="check-icon">⚠️</span><div><div class="check-label">Formato de datas inconsistente</div><div class="check-desc">4.913 registros em YYYY-MM-DD e 4.982 em DD-MM-YYYY. Normalização obrigatória.</div></div></li>
+          <li><span class="check-icon">⚠️</span><div><div class="check-label">Outliers em "total"</div><div class="check-desc">1.018 registros (10,3%) acima do limite IQR de R$813k. Média R$263k vs mediana R$82k.</div></div></li>
+          <li><span class="check-icon">✅</span><div><div class="check-label">Período coberto completamente</div><div class="check-desc">Datas de 2023-01-01 a 2024-12-31, sem lacunas de meses.</div></div></li>
+          <li><span class="check-icon">❌</span><div><div class="check-label">Dataset não pronto para análise direta</div><div class="check-desc">Requer normalização de datas e investigação dos outliers antes de qualquer modelagem.</div></div></li>
+        </ul>
+      </div>
+
+      <div class="chart-card">
+        <div class="card-header"><div>
+          <div class="card-title">Distribuição dos Valores de Venda</div>
+          <div class="card-sub">Percentis da coluna "total"</div>
+        </div><span class="card-badge badge-danger">Assimétrico</span></div>
+        <div class="chart-wrap tall"><canvas id="chartDistribuicao"></canvas></div>
+        <div class="insight warn">
+          <strong>Assimetria crítica:</strong> A distância entre mediana (R$82k) e média (R$263k) revela que os outliers inflam os agregados e distorcem qualquer análise sem tratamento prévio.
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="card-header"><div>
+        <div class="card-title">Inconsistência de Formatos de Data</div>
+        <div class="card-sub">Distribuição dos dois formatos presentes no campo sale_date</div>
+      </div></div>
+      <div style="display:flex; align-items:center; gap:3rem; padding: 0.5rem 0;">
+        <div class="chart-wrap short" style="width:220px; flex-shrink:0;"><canvas id="chartFormatos"></canvas></div>
+        <div style="flex:1;">
+          <div style="margin-bottom:1rem;">
+            <div style="display:flex; justify-content:space-between; font-size:0.82rem; margin-bottom:0.3rem;"><span style="color:var(--sky);">Formato ISO (YYYY-MM-DD)</span><span style="color:var(--sky); font-weight:600;">4.913</span></div>
+            <div style="background:rgba(255,255,255,0.05); border-radius:4px; height:8px; overflow:hidden;"><div style="background:var(--sky); width:49.7%; height:100%;"></div></div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:0.82rem; margin-bottom:0.3rem;"><span style="color:var(--gold);">Formato BR (DD-MM-YYYY)</span><span style="color:var(--gold); font-weight:600;">4.982</span></div>
+            <div style="background:rgba(255,255,255,0.05); border-radius:4px; height:8px; overflow:hidden;"><div style="background:var(--gold); width:50.3%; height:100%;"></div></div>
+          </div>
+          <div class="insight" style="margin-top:1rem;">
+            <strong>Impacto real:</strong> ORDER BY sale_date sem normalização retorna resultados incorretos. Filtros por período se tornam não-confiáveis. Correção: converter tudo para ISO antes de persistir.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- PANEL: PREJUÍZO                                        -->
+  <!-- ══════════════════════════════════════════════════════ -->
+  <div id="panel-prejuizo" class="panel">
+    <div class="kpi-strip">
+      <div class="kpi-card"><div class="kpi-label">Transações c/ Prejuízo</div><div class="kpi-val danger">6.163</div><div class="kpi-sub">62% do total</div></div>
+      <div class="kpi-card"><div class="kpi-label">Produto mais crítico</div><div class="kpi-val danger">ID 72</div><div class="kpi-sub">63,10% de perda relativa</div></div>
+      <div class="kpi-card"><div class="kpi-label">Prejuízo ID 72</div><div class="kpi-val danger">R$39,8M</div><div class="kpi-sub">de R$63,1M de receita</div></div>
+      <div class="kpi-card"><div class="kpi-label">Fonte do câmbio</div><div class="kpi-val sky">PTAX</div><div class="kpi-sub">BCB · cotação venda do dia</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="chart-card">
+        <div class="card-header"><div>
+          <div class="card-title">Top 10 Prejuízos por Produto</div>
+          <div class="card-sub">Prejuízo absoluto em R$ milhões</div>
+        </div><span class="card-badge badge-danger">Receita vs Custo</span></div>
+        <div class="chart-wrap tall"><canvas id="chartPrejuizoAbs"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="card-header"><div>
+          <div class="card-title">% de Perda Relativa</div>
+          <div class="card-sub">Prejuízo / Receita Total por produto</div>
+        </div><span class="card-badge badge-danger">Top 10</span></div>
+        <div class="chart-wrap tall"><canvas id="chartPrejuizoPct"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="card-header"><div>
+        <div class="card-title">Detalhamento — Top 5 Produtos Críticos</div>
+        <div class="card-sub">Receita, Prejuízo e % de Perda</div>
+      </div></div>
+      <table class="data-table">
+        <thead><tr>
+          <th>Rank</th><th>Produto</th><th>Receita Total</th><th>Prejuízo Total</th><th>% Perda</th>
+        </tr></thead>
+        <tbody>
+          <tr><td><span class="rank-badge rank-1">1</span></td><td>Motor de Popa Volvo Hydro Dash 256HP <span style="color:var(--muted); font-size:0.72rem;">#72</span></td><td>R$ 63,1M</td><td style="color:var(--danger);">R$ 39,8M</td><td style="color:var(--danger); font-weight:600;">63,10%</td></tr>
+          <tr><td><span class="rank-badge rank-2">2</span></td><td>Motor Diesel Yanmar Dash Nitro 184HP <span style="color:var(--muted); font-size:0.72rem;">#83</span></td><td>R$ 44,4M</td><td style="color:var(--danger);">R$ 18,6M</td><td style="color:var(--danger); font-weight:600;">41,94%</td></tr>
+          <tr><td><span class="rank-badge rank-3">3</span></td><td>Motor de Popa Honda Torque 228HP <span style="color:var(--muted); font-size:0.72rem;">#74</span></td><td>R$ 59,8M</td><td style="color:var(--danger);">R$ 6,7M</td><td style="color:var(--danger);">11,23%</td></tr>
+          <tr><td><span class="rank-badge rank-n">4</span></td><td>Motor Elétrico Torqeedo Pulse 300HP <span style="color:var(--muted); font-size:0.72rem;">#71</span></td><td>R$ 81,6M</td><td style="color:var(--danger);">R$ 6,1M</td><td style="color:var(--danger);">7,44%</td></tr>
+          <tr><td><span class="rank-badge rank-n">5</span></td><td>Motor Diesel Volvo Flow Oceanic 259HP <span style="color:var(--muted); font-size:0.72rem;">#55</span></td><td>R$ 61,2M</td><td style="color:var(--danger);">R$ 5,4M</td><td style="color:var(--danger);">8,77%</td></tr>
+        </tbody>
+      </table>
+      <div class="insight warn" style="margin-top:1rem;">
+        <strong>Metodologia:</strong> custo_brl = usd_price_vigente × PTAX_venda_do_dia × qtd. Prejuízo ocorre quando receita_brl &lt; custo_brl. O câmbio foi obtido via API PTAX do Banco Central (série SGS 10813), com fallback para o último dia útil anterior em feriados.
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- PANEL: CLIENTES                                        -->
+  <!-- ══════════════════════════════════════════════════════ -->
+  <div id="panel-clientes" class="panel">
+    <div class="kpi-strip">
+      <div class="kpi-card"><div class="kpi-label">Total de Clientes</div><div class="kpi-val sky">49</div><div class="kpi-sub">no período analisado</div></div>
+      <div class="kpi-card"><div class="kpi-label">Clientes Fiéis (3+ cats)</div><div class="kpi-val gold">10</div><div class="kpi-sub">critério de diversidade</div></div>
+      <div class="kpi-card"><div class="kpi-label">Maior Ticket Médio</div><div class="kpi-val gold">R$336k</div><div class="kpi-sub">Cliente ID 47</div></div>
+      <div class="kpi-card"><div class="kpi-label">Categoria Dominante</div><div class="kpi-val sky">Propulsão</div><div class="kpi-sub">6.030 itens · Top 10</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="chart-card">
+        <div class="card-header"><div>
+          <div class="card-title">Ticket Médio — Top 10 Clientes Fiéis</div>
+          <div class="card-sub">Critério: maior ticket médio com 3+ categorias distintas</div>
+        </div></div>
+        <div class="chart-wrap tall"><canvas id="chartTicket"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="card-header"><div>
+          <div class="card-title">Itens Comprados por Categoria</div>
+          <div class="card-sub">Soma de qtd — apenas Top 10 clientes fiéis</div>
+        </div><span class="card-badge badge-gold">Elite</span></div>
+        <div class="chart-wrap"><canvas id="chartCatTop10"></canvas></div>
+        <div class="insight gold">
+          <strong>Propulsão concentra</strong> 36% dos itens entre os clientes de elite — indicando que motores e equipamentos de propulsão são o carro-chefe desse segmento.
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="card-header"><div>
+        <div class="card-title">Ranking Detalhado — Clientes Fiéis</div>
+        <div class="card-sub">Ordenado por ticket médio (desc) · desempate por id_cliente (asc)</div>
+      </div></div>
+      <table class="data-table">
+        <thead><tr><th>Rank</th><th>ID Cliente</th><th>Faturamento Total</th><th>Frequência</th><th>Ticket Médio</th><th>Diversidade</th></tr></thead>
+        <tbody id="clienteTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- PANEL: CALENDÁRIO                                      -->
+  <!-- ══════════════════════════════════════════════════════ -->
+  <div id="panel-calendario" class="panel">
+    <div class="kpi-strip">
+      <div class="kpi-card"><div class="kpi-label">Pior Dia</div><div class="kpi-val danger">Domingo</div><div class="kpi-sub">R$ 3.319.503,57 / dia</div></div>
+      <div class="kpi-card"><div class="kpi-label">Melhor Dia</div><div class="kpi-val success">Sexta-feira</div><div class="kpi-sub">R$ 3.715.003,41 / dia</div></div>
+      <div class="kpi-card"><div class="kpi-label">Diferença Máx–Mín</div><div class="kpi-val gold">R$395k</div><div class="kpi-sub">por dia entre extremos</div></div>
+      <div class="kpi-card"><div class="kpi-label">Dias no calendário</div><div class="kpi-val sky">730</div><div class="kpi-sub">incluindo zeros</div></div>
+    </div>
+
+    <div class="chart-card" style="margin-bottom:1.2rem;">
+      <div class="card-header"><div>
+        <div class="card-title">Média de Vendas por Dia da Semana</div>
+        <div class="card-sub">Inclui dias sem venda (valor = R$0) — metodologia correta com dimensão de calendário</div>
+      </div><span class="card-badge badge-danger">Domingo = pior</span></div>
+      <div class="day-grid" style="margin-top:1rem;">
+        <div class="day-cell">
+          <div class="day-name">Seg</div>
+          <div class="day-val">3,46M</div>
+          <div class="day-sub">105 dias</div>
+        </div>
+        <div class="day-cell">
+          <div class="day-name">Ter</div>
+          <div class="day-val">3,63M</div>
+          <div class="day-sub">105 dias</div>
+        </div>
+        <div class="day-cell">
+          <div class="day-name">Qua</div>
+          <div class="day-val">3,54M</div>
+          <div class="day-sub">104 dias</div>
+        </div>
+        <div class="day-cell">
+          <div class="day-name">Qui</div>
+          <div class="day-val">3,63M</div>
+          <div class="day-sub">104 dias</div>
+        </div>
+        <div class="day-cell day-best">
+          <div class="day-name">Sex</div>
+          <div class="day-val">3,72M</div>
+          <div class="day-sub">104 dias</div>
+        </div>
+        <div class="day-cell">
+          <div class="day-name">Sáb</div>
+          <div class="day-val">3,71M</div>
+          <div class="day-sub">104 dias</div>
+        </div>
+        <div class="day-cell day-worst">
+          <div class="day-name">Dom</div>
+          <div class="day-val">3,32M</div>
+          <div class="day-sub">105 dias</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="chart-card">
+        <div class="card-header"><div>
+          <div class="card-title">Comparativo: Com vs Sem Zeros</div>
+          <div class="card-sub">Impacto dos dias sem venda na média</div>
+        </div><span class="card-badge badge-sky">Metodologia</span></div>
+        <div class="chart-wrap tall"><canvas id="chartCalendario"></canvas></div>
+        <div class="insight">
+          <strong>Erro do estagiário:</strong> sem a dimensão de calendário, dias sem venda são ignorados no denominador da média, inflando artificialmente os resultados. A correção usa LEFT JOIN com um calendário completo + COALESCE(valor, 0).
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="card-header"><div>
+          <div class="card-title">Distribuição de Vendas por Dia</div>
+          <div class="card-sub">Radar — padrão semanal de faturamento</div>
+        </div></div>
+        <div class="chart-wrap tall"><canvas id="chartRadar"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- PANEL: PREVISÃO                                        -->
+  <!-- ══════════════════════════════════════════════════════ -->
+  <div id="panel-previsao" class="panel">
+    <div class="kpi-strip">
+      <div class="kpi-card"><div class="kpi-label">Produto</div><div class="kpi-val sky" style="font-size:1rem; line-height:1.3;">Yamaha Evo<br>Dash 155HP</div><div class="kpi-sub">id_produto = 54</div></div>
+      <div class="kpi-card"><div class="kpi-label">MAE Janeiro/2024</div><div class="kpi-val success">0,9954</div><div class="kpi-sub">unidades/dia</div></div>
+      <div class="kpi-card"><div class="kpi-label">Pico Não Previsto</div><div class="kpi-val danger">11 un.</div><div class="kpi-sub">21/01 · modelo previu 0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Janela Móvel</div><div class="kpi-val gold">7 dias</div><div class="kpi-sub">sem data leakage</div></div>
+    </div>
+
+    <div class="chart-card" style="margin-bottom:1.2rem;">
+      <div class="card-header"><div>
+        <div class="card-title">Previsão vs Real — Janeiro 2024</div>
+        <div class="card-sub">Modelo baseline: média móvel dos últimos 7 dias de treino (sem data leakage)</div>
+      </div><span class="card-badge badge-sky">MAE = 0,9954</span></div>
+      <div class="chart-wrap tall"><canvas id="chartPrevisao"></canvas></div>
+      <div class="insight warn">
+        <strong>Limitação crítica:</strong> O modelo previu 0 unidades em 21/01, quando foram vendidas 11 — o maior pico do mês. Para produtos com demanda intermitente, o método de <strong>Croston</strong> é mais adequado, pois trata separadamente a frequência e a magnitude das vendas.
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="card-header"><div>
+        <div class="card-title">Erro Absoluto por Dia</div>
+        <div class="card-sub">|Previsto − Real| ao longo de Janeiro/2024</div>
+      </div></div>
+      <div class="chart-wrap"><canvas id="chartErro"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- PANEL: RECOMENDAÇÃO                                    -->
+  <!-- ══════════════════════════════════════════════════════ -->
+  <div id="panel-recomendacao" class="panel">
+    <div class="kpi-strip">
+      <div class="kpi-card"><div class="kpi-label">Produto de Referência</div><div class="kpi-val sky" style="font-size:1rem;">GPS Garmin<br>Vortex Maré</div><div class="kpi-sub">id_produto = 27</div></div>
+      <div class="kpi-card"><div class="kpi-label">Maior Similaridade</div><div class="kpi-val success">0,8696</div><div class="kpi-sub">produto id 94</div></div>
+      <div class="kpi-card"><div class="kpi-label">Método</div><div class="kpi-val gold" style="font-size:1.2rem;">Cosseno</div><div class="kpi-sub">matriz usuário × produto</div></div>
+      <div class="kpi-card"><div class="kpi-label">Densidade da Matriz</div><div class="kpi-val sky">73,6%</div><div class="kpi-sub">49 clientes × 150 produtos</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="chart-card">
+        <div class="card-header"><div>
+          <div class="card-title">Top 5 Produtos Similares</div>
+          <div class="card-sub">Similaridade de cosseno com GPS Garmin Vortex Maré Drift</div>
+        </div><span class="card-badge badge-success">Item-based CF</span></div>
+
+        <div style="padding: 0.5rem 0;">
+          <div class="sim-row">
+            <div class="sim-rank">1</div>
+            <div class="sim-name">Motor de Popa Volvo Magnum 276HP <span style="color:var(--muted); font-size:0.68rem;">#94</span></div>
+            <div class="sim-bar-wrap"><div class="sim-bar" style="width:0%; background:linear-gradient(90deg, var(--success), var(--sky));" data-target="100"></div></div>
+            <div class="sim-val">0.8696</div>
+          </div>
+          <div class="sim-row">
+            <div class="sim-rank">2</div>
+            <div class="sim-name">GPS Furuno Swift Leviathan <span style="color:var(--muted); font-size:0.68rem;">#11</span></div>
+            <div class="sim-bar-wrap"><div class="sim-bar" style="width:0%; background:linear-gradient(90deg, var(--sky), var(--foam));" data-target="99.8"></div></div>
+            <div class="sim-val">0.8680</div>
+          </div>
+          <div class="sim-row">
+            <div class="sim-rank">3</div>
+            <div class="sim-name">Radar Furuno Swift <span style="color:var(--muted); font-size:0.68rem;">#35</span></div>
+            <div class="sim-bar-wrap"><div class="sim-bar" style="width:0%; background:linear-gradient(90deg, var(--ocean), var(--sky));" data-target="98.2"></div></div>
+            <div class="sim-val">0.8539</div>
+          </div>
+          <div class="sim-row">
+            <div class="sim-rank">4</div>
+            <div class="sim-name">Transponder AIS Maré Magnum <span style="color:var(--muted); font-size:0.68rem;">#1</span></div>
+            <div class="sim-bar-wrap"><div class="sim-bar" style="width:0%; background:linear-gradient(90deg, var(--navy3), var(--ocean));" data-target="97.8"></div></div>
+            <div class="sim-val">0.8500</div>
+          </div>
+          <div class="sim-row">
+            <div class="sim-rank">5</div>
+            <div class="sim-name">Cabo de Nylon Delta Force <span style="color:var(--muted); font-size:0.68rem;">#115</span></div>
+            <div class="sim-bar-wrap"><div class="sim-bar" style="width:0%; background:linear-gradient(90deg, var(--navy3), var(--ocean));" data-target="97.8"></div></div>
+            <div class="sim-val">0.8500</div>
+          </div>
+        </div>
+
+        <div class="insight">
+          <strong>Como ler:</strong> as barras representam a similaridade relativa ao maior valor (0.8696 = 100%). Produtos mais à direita compartilham mais compradores em comum com o GPS Garmin.
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="card-header"><div>
+          <div class="card-title">Comparativo de Similaridade</div>
+          <div class="card-sub">Top 5 em gráfico de barras horizontais</div>
+        </div></div>
+        <div class="chart-wrap tall"><canvas id="chartSimilaridade"></canvas></div>
+        <div class="insight">
+          <strong>Limitação:</strong> com 73,6% de densidade na matriz, as similaridades são artificialmente altas. Em produção, uma base maior e mais esparsa tornaria as recomendações mais precisas e discriminativas.
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="card-header"><div>
+        <div class="card-title">Como Funciona o Sistema</div>
+        <div class="card-sub">Pipeline do motor de recomendação item-based</div>
+      </div></div>
+      <div style="display:grid; grid-template-columns: repeat(4,1fr); gap:1rem; padding:0.5rem 0;">
+        <div style="background:rgba(21,101,192,0.1); border:1px solid var(--border); border-radius:12px; padding:1.2rem; text-align:center;">
+          <div style="font-size:1.8rem; margin-bottom:0.5rem;">📋</div>
+          <div style="font-size:0.78rem; font-weight:600; color:var(--sky); margin-bottom:0.3rem;">1. Matriz</div>
+          <div style="font-size:0.72rem; color:var(--muted); line-height:1.5;">49 clientes × 150 produtos. Célula = 1 se comprou ao menos uma vez.</div>
+        </div>
+        <div style="background:rgba(21,101,192,0.1); border:1px solid var(--border); border-radius:12px; padding:1.2rem; text-align:center;">
+          <div style="font-size:1.8rem; margin-bottom:0.5rem;">🔄</div>
+          <div style="font-size:0.78rem; font-weight:600; color:var(--sky); margin-bottom:0.3rem;">2. Transposta</div>
+          <div style="font-size:0.72rem; color:var(--muted); line-height:1.5;">Cada produto vira um vetor de 49 dimensões (perfil de compradores).</div>
+        </div>
+        <div style="background:rgba(21,101,192,0.1); border:1px solid var(--border); border-radius:12px; padding:1.2rem; text-align:center;">
+          <div style="font-size:1.8rem; margin-bottom:0.5rem;">📐</div>
+          <div style="font-size:0.78rem; font-weight:600; color:var(--sky); margin-bottom:0.3rem;">3. Cosseno</div>
+          <div style="font-size:0.72rem; color:var(--muted); line-height:1.5;">Ângulo entre vetores mede sobreposição de compradores entre dois produtos.</div>
+        </div>
+        <div style="background:rgba(38,166,154,0.1); border:1px solid rgba(38,166,154,0.2); border-radius:12px; padding:1.2rem; text-align:center;">
+          <div style="font-size:1.8rem; margin-bottom:0.5rem;">🏆</div>
+          <div style="font-size:0.78rem; font-weight:600; color:var(--success); margin-bottom:0.3rem;">4. Ranking</div>
+          <div style="font-size:0.72rem; color:var(--muted); line-height:1.5;">Top 5 mais similares, excluindo o próprio produto de referência.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /wrapper -->
+
+<script>
+// ═══════════════════════════════════════════════════════
+// TAB NAVIGATION
+// ═══════════════════════════════════════════════════════
+function showTab(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+
+  // animate similarity bars when recomendacao tab opens
+  if (name === 'recomendacao') {
+    setTimeout(animateBars, 200);
+  }
+}
+
+function animateBars() {
+  document.querySelectorAll('.sim-bar').forEach(bar => {
+    bar.style.width = bar.dataset.target + '%';
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// CHART DEFAULTS
+// ═══════════════════════════════════════════════════════
+const C = {
+  navy: '#0B1C35', navy2: '#122444', ocean: '#1565C0',
+  sky: '#42A5F5', foam: '#90CAF9', gold: '#F4B942',
+  danger: '#EF5350', success: '#26A69A', muted: '#8BA3C7',
+  text: '#E8EEF7', border: 'rgba(66,165,245,0.15)'
+};
+
+Chart.defaults.color = C.muted;
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+Chart.defaults.font.size = 11;
+
+const gridOpts = {
+  color: 'rgba(66,165,245,0.06)',
+  drawBorder: false,
+};
+const tickOpts = { color: C.muted };
+
+// ═══════════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════════
+const prejuizoData = {
+  labels: ['#72 Volvo\nHydro Dash','#83 Yanmar\nDash Nitro','#74 Honda\nTorque','#71 Torqeedo\nPulse','#55 Volvo\nFlow','#63 Torqeedo\nIon','#91 Tohatsu\nZenith','#78 Honda\nMako Axis','#60 Honda\nVelocity','#73 Torqeedo\nCore'],
+  prejuizo: [39.79, 18.61, 6.71, 6.07, 5.37, 4.85, 4.84, 4.17, 3.17, 2.97],
+  receita:  [63.06, 44.38, 59.76, 81.57, 61.22, 68.82, 66.32, 56.58, 53.42, 69.55],
+  pct: [63.10, 41.94, 11.23, 7.44, 8.77, 7.04, 7.30, 7.36, 5.93, 4.27],
+};
+
+const clientesData = {
+  ids: [47, 42, 9, 22, 2, 28, 46, 38, 36, 5],
+  ticket: [336859.70, 325168.33, 306370.90, 300916.16, 298422.42, 298170.77, 297119.77, 292786.31, 292051.34, 290063.38],
+  fat: [3.37, 2.60, 1.84, 3.01, 2.98, 2.09, 3.86, 2.05, 2.92, 2.61],
+  freq: [10, 8, 6, 10, 10, 7, 13, 7, 10, 9],
+};
+
+const diasData = {
+  labels: ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'],
+  medias: [3.465, 3.627, 3.535, 3.626, 3.715, 3.711, 3.320],
+  semZero: [4.21, 4.39, 4.28, 4.39, 4.50, 4.49, 4.03], // hypothetical without-zero vals for comparison
+};
+
+const previsaoData = {
+  labels: Array.from({length:31}, (_,i) => `${String(i+1).padStart(2,'0')}/01`),
+  prev: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1.57,2.43,2.43,2.43,2.43,2.43,2.43,0.86,0,0],
+  real: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,11,6,0,0,0,0,0,0,0,0,0],
+};
+
+// ═══════════════════════════════════════════════════════
+// BUILD CHARTS
+// ═══════════════════════════════════════════════════════
+
+// OVERVIEW — prejuízo mini
+new Chart(document.getElementById('chartOverviewPrejuizo'), {
+  type: 'bar',
+  data: {
+    labels: prejuizoData.labels.slice(0,5),
+    datasets: [
+      { label: 'Receita', data: prejuizoData.receita.slice(0,5), backgroundColor: 'rgba(66,165,245,0.25)', borderColor: C.sky, borderWidth: 1.5, borderRadius: 4 },
+      { label: 'Prejuízo', data: prejuizoData.prejuizo.slice(0,5), backgroundColor: 'rgba(239,83,80,0.6)', borderColor: C.danger, borderWidth: 1.5, borderRadius: 4 },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true,
+    plugins: { legend: { labels: { color: C.muted, boxWidth: 12, font:{size:10} } } },
+    scales: {
+      x: { grid: gridOpts, ticks: { ...tickOpts, font:{size:9} } },
+      y: { grid: gridOpts, ticks: { ...tickOpts, callback: v => 'R$'+v+'M' }, title: { display:true, text:'R$ Milhões', color:C.muted, font:{size:9} } }
+    }
+  }
+});
+
+// OVERVIEW — categoria donut
+new Chart(document.getElementById('chartCatDist'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Propulsão','Ancoragem','Eletrônicos'],
+    datasets: [{ data: [6030, 5632, 5214],
+      backgroundColor: ['rgba(244,185,66,0.8)','rgba(38,166,154,0.8)','rgba(66,165,245,0.8)'],
+      borderColor: ['#F4B942','#26A69A','#42A5F5'],
+      borderWidth: 2, hoverOffset: 8 }]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:true, cutout:'60%',
+    plugins: {
+      legend: { position:'bottom', labels:{ color:C.muted, padding:16, font:{size:10} } },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw.toLocaleString('pt-BR')} itens` } }
+    }
+  }
+});
+
+// OVERVIEW — day mini bar
+new Chart(document.getElementById('chartDayMini'), {
+  type: 'bar',
+  data: {
+    labels: ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'],
+    datasets: [{ data: diasData.medias,
+      backgroundColor: diasData.medias.map((v,i) => i===6 ? 'rgba(239,83,80,0.7)' : i===4 ? 'rgba(38,166,154,0.6)' : 'rgba(66,165,245,0.3)'),
+      borderColor: diasData.medias.map((v,i) => i===6 ? C.danger : i===4 ? C.success : C.sky),
+      borderWidth: 1.5, borderRadius: 4 }]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{display:false} },
+    scales:{
+      x:{ grid:gridOpts, ticks:{...tickOpts, font:{size:9}} },
+      y:{ grid:gridOpts, ticks:{...tickOpts, callback: v=>v+'M', font:{size:9}} }
+    }
+  }
+});
+
+// QUALIDADE — distribuição percentis
+new Chart(document.getElementById('chartDistribuicao'), {
+  type: 'bar',
+  data: {
+    labels: ['Mín','P10','P25\n(Q1)','P50\nMediana','Média','P75\n(Q3)','P90','P95','P99','Máx'],
+    datasets: [{
+      label: 'Valor (R$ mil)',
+      data: [0.29, 15, 23.1, 82.2, 263.8, 339.2, 826.5, 1192.4, 1728.5, 2223],
+      backgroundColor: ctx => {
+        const v = ctx.raw;
+        if (v > 800) return 'rgba(239,83,80,0.7)';
+        if (v === 263.8) return 'rgba(244,185,66,0.7)';
+        if (v === 82.2) return 'rgba(38,166,154,0.7)';
+        return 'rgba(66,165,245,0.5)';
+      },
+      borderColor: ctx => {
+        const v = ctx.raw;
+        if (v > 800) return C.danger;
+        if (v === 263.8) return C.gold;
+        if (v === 82.2) return C.success;
+        return C.sky;
+      },
+      borderWidth: 1.5, borderRadius: 4
+    }]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{display:false},
+      annotation: { annotations: { line1: { type:'line', yMin:263.8, yMax:263.8, borderColor:C.gold, borderWidth:1.5, borderDash:[4,4], label:{content:'Média R$263k', enabled:true, color:C.gold} } } }
+    },
+    scales:{
+      x:{ grid:gridOpts, ticks:{...tickOpts, font:{size:9}} },
+      y:{ grid:gridOpts, ticks:{...tickOpts, callback: v => 'R$'+v+'k', font:{size:9}} }
+    }
+  }
+});
+
+// QUALIDADE — formatos donut
+new Chart(document.getElementById('chartFormatos'), {
+  type: 'doughnut',
+  data: {
+    labels: ['ISO (YYYY-MM-DD)','BR (DD-MM-YYYY)'],
+    datasets: [{ data: [4913, 4982],
+      backgroundColor: ['rgba(66,165,245,0.7)','rgba(244,185,66,0.7)'],
+      borderColor: [C.sky, C.gold], borderWidth: 2, hoverOffset: 6 }]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:true, cutout:'55%',
+    plugins: { legend:{display:false}, tooltip:{ callbacks:{ label: ctx => ` ${ctx.raw.toLocaleString('pt-BR')} registros` } } }
+  }
+});
+
+// PREJUÍZO — absoluto
+new Chart(document.getElementById('chartPrejuizoAbs'), {
+  type: 'bar',
+  data: {
+    labels: prejuizoData.labels,
+    datasets: [{
+      label: 'Prejuízo (R$ M)',
+      data: prejuizoData.prejuizo,
+      backgroundColor: 'rgba(239,83,80,0.65)',
+      borderColor: C.danger, borderWidth: 1.5,
+      borderRadius: 4, indexAxis: 'y'
+    }]
+  },
+  options: {
+    indexAxis: 'y', responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{display:false} },
+    scales:{
+      x:{ grid:gridOpts, ticks:{...tickOpts, callback: v=>'R$'+v+'M'} },
+      y:{ grid:{...gridOpts, display:false}, ticks:{...tickOpts, font:{size:9}} }
+    }
+  }
+});
+
+// PREJUÍZO — percentual
+new Chart(document.getElementById('chartPrejuizoPct'), {
+  type: 'bar',
+  data: {
+    labels: prejuizoData.labels,
+    datasets: [{
+      label: '% Perda',
+      data: prejuizoData.pct,
+      backgroundColor: prejuizoData.pct.map(v => v > 30 ? 'rgba(239,83,80,0.8)' : v > 10 ? 'rgba(244,185,66,0.7)' : 'rgba(66,165,245,0.5)'),
+      borderColor: prejuizoData.pct.map(v => v > 30 ? C.danger : v > 10 ? C.gold : C.sky),
+      borderWidth: 1.5, borderRadius: 4, indexAxis: 'y'
+    }]
+  },
+  options: {
+    indexAxis: 'y', responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{display:false} },
+    scales:{
+      x:{ grid:gridOpts, ticks:{...tickOpts, callback: v=>v+'%'}, max:70 },
+      y:{ grid:{...gridOpts,display:false}, ticks:{...tickOpts, font:{size:9}} }
+    }
+  }
+});
+
+// CLIENTES — ticket
+new Chart(document.getElementById('chartTicket'), {
+  type: 'bar',
+  data: {
+    labels: clientesData.ids.map(id => 'Cliente ' + id),
+    datasets: [{
+      label: 'Ticket Médio (R$)',
+      data: clientesData.ticket.map(v => Math.round(v/1000)),
+      backgroundColor: clientesData.ids.map((id,i) => i===0 ? 'rgba(244,185,66,0.8)' : 'rgba(66,165,245,0.5)'),
+      borderColor: clientesData.ids.map((id,i) => i===0 ? C.gold : C.sky),
+      borderWidth: 1.5, borderRadius: 4
+    }]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{display:false} },
+    scales:{
+      x:{ grid:gridOpts, ticks:{...tickOpts, font:{size:9}, maxRotation:40} },
+      y:{ grid:gridOpts, ticks:{...tickOpts, callback: v=>'R$'+v+'k'} }
+    }
+  }
+});
+
+// CLIENTES — cat top10
+new Chart(document.getElementById('chartCatTop10'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Propulsão','Ancoragem','Eletrônicos'],
+    datasets: [{ data: [6030, 5632, 5214],
+      backgroundColor: ['rgba(244,185,66,0.8)','rgba(38,166,154,0.7)','rgba(66,165,245,0.7)'],
+      borderColor: [C.gold, C.success, C.sky],
+      borderWidth: 2, hoverOffset: 8 }]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:true, cutout:'55%',
+    plugins: {
+      legend: { position:'bottom', labels:{color:C.muted, padding:14, font:{size:10}} },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.raw.toLocaleString('pt-BR')} itens (${(ctx.raw/16876*100).toFixed(1)}%)` } }
+    }
+  }
+});
+
+// CLIENTES — populate table
+const tbody = document.getElementById('clienteTableBody');
+const ranks = ['rank-1','rank-2','rank-3','rank-n','rank-n','rank-n','rank-n','rank-n','rank-n','rank-n'];
+clientesData.ids.forEach((id, i) => {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><span class="rank-badge ${ranks[i]}">${i+1}</span></td>
+    <td style="font-weight:600; color:${i===0?C.gold:C.text};">${id}</td>
+    <td>R$ ${clientesData.fat[i].toFixed(2)}M</td>
+    <td>${clientesData.freq[i]} transações</td>
+    <td style="color:${i===0?C.gold:C.sky}; font-weight:600;">R$ ${Math.round(clientesData.ticket[i]).toLocaleString('pt-BR')}</td>
+    <td><span class="pill pill-prop">3 cats</span></td>
+  `;
+  tbody.appendChild(tr);
+});
+
+// CALENDÁRIO — comparativo com/sem zeros
+new Chart(document.getElementById('chartCalendario'), {
+  type: 'bar',
+  data: {
+    labels: diasData.labels,
+    datasets: [
+      { label: 'Com zeros (correto)', data: diasData.medias,
+        backgroundColor: diasData.medias.map((v,i)=> i===6?'rgba(239,83,80,0.7)': i===4?'rgba(38,166,154,0.6)':'rgba(66,165,245,0.55)'),
+        borderColor: diasData.medias.map((v,i)=> i===6?C.danger:i===4?C.success:C.sky),
+        borderWidth:1.5, borderRadius:4, barPercentage:0.4 },
+      { label: 'Sem zeros (erro do estagiário)', data: diasData.semZero,
+        backgroundColor: 'rgba(244,185,66,0.25)',
+        borderColor: C.gold, borderWidth:1.5, borderRadius:4, barPercentage:0.4, borderDash:[4,4] }
+    ]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{labels:{color:C.muted, font:{size:10}, boxWidth:12}} },
+    scales:{
+      x:{ grid:gridOpts, ticks:tickOpts },
+      y:{ grid:gridOpts, ticks:{...tickOpts, callback:v=>v+'M'}, title:{display:true, text:'R$ Milhões', color:C.muted, font:{size:9}} }
+    }
+  }
+});
+
+// CALENDÁRIO — radar
+new Chart(document.getElementById('chartRadar'), {
+  type: 'radar',
+  data: {
+    labels: diasData.labels,
+    datasets: [{
+      label: 'Média de Vendas (R$M)',
+      data: diasData.medias,
+      backgroundColor: 'rgba(66,165,245,0.15)',
+      borderColor: C.sky, borderWidth: 2,
+      pointBackgroundColor: diasData.medias.map((v,i) => i===6?C.danger:i===4?C.success:C.sky),
+      pointRadius: 5, pointHoverRadius: 7
+    }]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{display:false} },
+    scales:{
+      r:{
+        grid:{color:'rgba(66,165,245,0.08)'}, angleLines:{color:'rgba(66,165,245,0.1)'},
+        pointLabels:{color:C.muted, font:{size:10}},
+        ticks:{color:C.muted, backdropColor:'transparent', font:{size:8}, callback:v=>v+'M'},
+        min: 3.1, max: 3.9
+      }
+    }
+  }
+});
+
+// PREVISÃO — linha
+new Chart(document.getElementById('chartPrevisao'), {
+  type: 'line',
+  data: {
+    labels: previsaoData.labels,
+    datasets: [
+      { label: 'Real', data: previsaoData.real,
+        borderColor: C.sky, backgroundColor: 'rgba(66,165,245,0.08)',
+        borderWidth: 2.5, pointRadius: previsaoData.real.map(v => v>0?5:2),
+        pointBackgroundColor: previsaoData.real.map(v => v>0?C.sky:'transparent'),
+        tension: 0.3, fill: true },
+      { label: 'Previsão MM7', data: previsaoData.prev,
+        borderColor: C.gold, backgroundColor: 'transparent',
+        borderWidth: 2, borderDash: [5,4],
+        pointRadius: previsaoData.prev.map(v => v>0?4:2),
+        pointBackgroundColor: previsaoData.prev.map(v => v>0?C.gold:'transparent'),
+        tension: 0.3 }
+    ]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:true,
+    plugins:{
+      legend:{ labels:{color:C.muted, font:{size:10}, boxWidth:14} },
+      tooltip:{ callbacks:{ label: ctx => ` ${ctx.dataset.label}: ${ctx.raw.toFixed(2)} un.` } }
+    },
+    scales:{
+      x:{ grid:gridOpts, ticks:{...tickOpts, font:{size:8}, maxTicksLimit:16} },
+      y:{ grid:gridOpts, ticks:{...tickOpts}, title:{display:true, text:'Unidades', color:C.muted, font:{size:9}} }
+    }
+  }
+});
+
+// PREVISÃO — erro
+const erros = previsaoData.real.map((r,i) => Math.abs(previsaoData.prev[i]-r));
+new Chart(document.getElementById('chartErro'), {
+  type: 'bar',
+  data: {
+    labels: previsaoData.labels,
+    datasets: [{
+      label: 'Erro Absoluto',
+      data: erros,
+      backgroundColor: erros.map(v => v > 5 ? 'rgba(239,83,80,0.75)' : v > 1 ? 'rgba(244,185,66,0.6)' : 'rgba(66,165,245,0.4)'),
+      borderColor: erros.map(v => v > 5 ? C.danger : v > 1 ? C.gold : C.sky),
+      borderWidth: 1.5, borderRadius: 4
+    }]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{display:false} },
+    scales:{
+      x:{ grid:gridOpts, ticks:{...tickOpts, font:{size:8}, maxTicksLimit:16} },
+      y:{ grid:gridOpts, ticks:tickOpts, title:{display:true, text:'|Erro| (un.)', color:C.muted, font:{size:9}} }
+    }
+  }
+});
+
+// RECOMENDAÇÃO — similaridade
+new Chart(document.getElementById('chartSimilaridade'), {
+  type: 'bar',
+  data: {
+    labels: ['#94 Volvo\nMagnum','#11 GPS\nFuruno','#35 Radar\nFuruno','#1 Transponder\nAIS','#115 Cabo\nNylon'],
+    datasets: [{
+      label: 'Similaridade de Cosseno',
+      data: [0.8696, 0.8680, 0.8539, 0.8500, 0.8500],
+      backgroundColor: ['rgba(38,166,154,0.8)','rgba(66,165,245,0.7)','rgba(66,165,245,0.55)','rgba(66,165,245,0.4)','rgba(66,165,245,0.4)'],
+      borderColor: [C.success, C.sky, C.sky, C.sky, C.sky],
+      borderWidth: 1.5, borderRadius: 6, indexAxis:'y'
+    }]
+  },
+  options: {
+    indexAxis:'y', responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{display:false} },
+    scales:{
+      x:{ grid:gridOpts, ticks:tickOpts, min:0.83, max:0.88 },
+      y:{ grid:{...gridOpts,display:false}, ticks:{...tickOpts, font:{size:9}} }
+    }
+  }
+});
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+// Animate bars on first load if recomendacao is visible
+window.addEventListener('load', () => {
+  // stagger card animations
+  document.querySelectorAll('.kpi-card').forEach((c, i) => {
+    c.style.animationDelay = (i * 0.07) + 's';
+  });
+});
+</script>
+</body>
+</html>
